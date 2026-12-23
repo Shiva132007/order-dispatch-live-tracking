@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.tomato.order_dispatch_live_tracking.payment.PaymentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,6 +38,9 @@ public class Order {
     @Column(nullable = false)
     private UUID restaurantId;
 
+    @Column(name = "rider_id")
+    private UUID riderId;
+
     @NotNull
     @DecimalMin("0.01")
     @Column(nullable = false, precision = 12, scale = 2)
@@ -46,6 +50,10 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status = OrderStatus.PLACED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 16)
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -79,6 +87,17 @@ public class Order {
         return restaurantId;
     }
 
+    public UUID getRiderId() {
+        return riderId;
+    }
+
+    public void assignRider(UUID riderId) {
+        if (this.riderId != null) {
+            throw new IllegalStateException("A rider is already assigned");
+        }
+        this.riderId = riderId;
+    }
+
     public void setRestaurantId(UUID restaurantId){
         this.restaurantId = restaurantId;
     }
@@ -95,8 +114,41 @@ public class Order {
         return status;
     }
 
-    public void setStatus(OrderStatus status) {
-        this.status = status;
+    public PaymentStatus getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void markPaymentSucceeded() {
+        if (paymentStatus == PaymentStatus.SUCCEEDED) {
+            return;
+        }
+        if (paymentStatus != PaymentStatus.PENDING || status != OrderStatus.PLACED) {
+            throw new IllegalStateException("Order cannot be paid in its current state");
+        }
+        paymentStatus = PaymentStatus.SUCCEEDED;
+        transitionTo(OrderStatus.ACCEPTED);
+    }
+
+    public void transitionTo(OrderStatus target) {
+        if (target == status) {
+            return;
+        }
+
+        boolean allowed = switch (status) {
+            case PLACED -> target == OrderStatus.CANCELLED
+                || (target == OrderStatus.ACCEPTED
+                    && paymentStatus == PaymentStatus.SUCCEEDED);
+            case ACCEPTED -> target == OrderStatus.READY || target == OrderStatus.CANCELLED;
+            case READY -> target == OrderStatus.PICKED_UP || target == OrderStatus.CANCELLED;
+            case PICKED_UP -> target == OrderStatus.DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
+        if (!allowed) {
+            throw new IllegalStateException(
+                "Illegal order status transition: " + status + " -> " + target
+            );
+        }
+        status = target;
     }
 
     public Instant getCreatedAt() {
