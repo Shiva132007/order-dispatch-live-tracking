@@ -262,6 +262,28 @@
   gap: 8px;
 }
 
+.auth-location-button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #e1c7b9;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--tomato-dark);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.auth-location-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.auth-location .auth-location-message {
+  color: #575d57;
+}
+
 .auth-error {
   margin: 0;
   padding: 9px 10px;

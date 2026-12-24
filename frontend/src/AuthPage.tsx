@@ -46,12 +46,42 @@ export default function AuthPage({
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [latitude, setLatitude] = useState('37.7749')
-  const [longitude, setLongitude] = useState('-122.4194')
+  const [latitude, setLatitude] = useState('')
+  const [longitude, setLongitude] = useState('')
+  const [locationBusy, setLocationBusy] = useState(false)
+  const [locationMessage, setLocationMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const selectedRole = roles.find((item) => item.value === role) ?? roles[0]
+
+  function useCurrentLocation() {
+    setLocationMessage('')
+    if (!navigator.geolocation) {
+      setLocationMessage('This browser does not provide device location. Enter coordinates below.')
+      return
+    }
+
+    setLocationBusy(true)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLatitude(coords.latitude.toFixed(6))
+        setLongitude(coords.longitude.toFixed(6))
+        setLocationMessage('Using this device’s current location. You can edit it below.')
+        setLocationBusy(false)
+      },
+      (reason) => {
+        const message = reason.code === reason.PERMISSION_DENIED
+          ? 'Location permission was denied. Allow location for this site in your browser settings, or enter coordinates below.'
+          : reason.code === reason.POSITION_UNAVAILABLE
+            ? 'Your current location is unavailable. Enter coordinates below.'
+            : 'Location request timed out. Try again or enter coordinates below.'
+        setLocationMessage(message)
+        setLocationBusy(false)
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+    )
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -200,6 +230,19 @@ export default function AuthPage({
                       ? 'Food shop location'
                       : 'Starting rider location'}
                 </p>
+                <button
+                  className="auth-location-button"
+                  type="button"
+                  disabled={locationBusy}
+                  onClick={useCurrentLocation}
+                >
+                  {locationBusy ? 'Getting current location…' : 'Use my current location'}
+                </button>
+                {locationMessage && (
+                  <small className="auth-location-message" role="status">
+                    {locationMessage}
+                  </small>
+                )}
                 <div>
                   <label className="auth-field">
                     <span>Latitude</span>
@@ -229,7 +272,7 @@ export default function AuthPage({
                   </label>
                 </div>
                 <small>
-                  Use the same coordinates for all three accounts during your test.
+                  Allow location access to fill this with your device’s position, or enter it manually.
                 </small>
               </div>
             )}

@@ -57,7 +57,7 @@ Run `npm run build` and `npm run lint` from `frontend/` to verify the UI. To pro
 
 ### Deploy role accounts (Vercel + Render)
 
-The Render Blueprint creates the shared backend and database; deploy the React app separately to Vercel. All three devices connect to this same backend, so each role sees the same order. Create the food shop account first, then create one customer and one delivery person account. Use the same starting coordinates for the test area. Accounts use individual email/password credentials; the Render `EVAL_ACCESS_KEY` is needed only to simulate a demo payment.
+The Render Blueprint creates the shared backend and database; deploy the React app separately to Vercel. All three devices connect to this same backend, so each role sees the same order. Create the food shop account first, then create one customer and one delivery person account. During customer registration, choose **Use my current location** and allow the browser prompt; register the food shop and rider in the same delivery area. Accounts use individual email/password credentials; the Render `EVAL_ACCESS_KEY` is needed only to simulate a demo payment.
 
 1. Push this repository to GitHub. Create a Vercel project from it, set **Root Directory** to `frontend`, **Framework Preset** to Vite, build command to `npm run build`, and output directory to `dist`. Deploy once and copy the stable production domain, such as `https://your-project.vercel.app`.
 2. In Render, create a Blueprint from the same GitHub repository and confirm the resources in the root `render.yaml`. When prompted for `FRONTEND_ORIGIN`, enter the Vercel production origin or a comma-separated list of allowed production origins (scheme and hostname only, no trailing slash). Wait for the API and PostgreSQL services to finish deploying.
@@ -89,10 +89,12 @@ This free setup is not production-ready: the web service can sleep after inactiv
 
 The React app provides separate account entry and workspaces for **Customer**,
 **Delivery person** (rider), and **Food shop owner** (restaurant). Each device
-can register or sign in with its own email and password. Register the food shop
-owner first, then use that account when placing a customer order. The delivery
-person must register with starting latitude and longitude in the same area as
-the customer and food shop so dispatch can find them.
+can register or sign in with its own email and password. During registration,
+**Use my current location** asks the browser for permission and fills in the
+device coordinates; they can also be entered manually if access is denied.
+Register the food shop owner first, then use that account when placing a
+customer order. The delivery person and food shop should be in the same area
+as the customer's delivery address so dispatch can find an available rider.
 
 Registration is available at `POST /api/auth/register`; sign-in is
 `POST /api/auth/login`. Passwords are hashed before persistence, emails are
