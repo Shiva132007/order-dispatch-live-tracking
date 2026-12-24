@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.tomato.order_dispatch_live_tracking.actor.ActorRole;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -19,7 +20,7 @@ public class JwtTokenService {
         this.jwtEncoder = jwtEncoder;
     }
 
-    public String issueToken(UUID actorId,String role){
+    public String issueToken(UUID actorId, ActorRole role) {
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -27,7 +28,7 @@ public class JwtTokenService {
             .subject(actorId.toString())
             .issuedAt(now)
             .expiresAt(now.plusSeconds(3600))
-            .claim("roles", List.of(role))
+            .claim("roles", List.of(role.name()))
             .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

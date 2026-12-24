@@ -1,0 +1,56 @@
+databases:
+  - name: tomato-live-db
+    plan: free
+    databaseName: tomato_live
+    user: tomato_live
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: tomato-live-api
+    runtime: docker
+    rootDir: order-dispatch-live-tracking
+    plan: free
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: APP_EVAL_ACTORS_ENABLED
+        value: "true"
+      - key: APP_EVAL_ACCESS_KEY_REQUIRED
+        value: "true"
+      - key: APP_OPENAPI_ENABLED
+        value: "true"
+      - key: EVAL_ACCESS_KEY
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: PORT
+        value: "10000"
+      - key: DB_HOST
+        fromDatabase:
+          name: tomato-live-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: tomato-live-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: tomato-live-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: tomato-live-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: tomato-live-db
+          property: password
+      - key: DB_POOL_MAX
+        value: "20"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false

@@ -9,6 +9,7 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.tomato.order_dispatch_live_tracking.actor.ActorRole;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -31,7 +32,7 @@ class JwtTokenServiceTest {
         JwtTokenService tokenService = new JwtTokenService(encoder);
         UUID actorId = UUID.randomUUID();
 
-        Jwt token = decoder.decode(tokenService.issueToken(actorId, "CUSTOMER"));
+        Jwt token = decoder.decode(tokenService.issueToken(actorId, ActorRole.CUSTOMER));
 
         assertEquals("https://tomato-live.local", token.getIssuer().toString());
         assertEquals(actorId.toString(), token.getSubject());

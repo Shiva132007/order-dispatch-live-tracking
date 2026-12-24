@@ -85,7 +85,7 @@ public class OrderService {
                 case CUSTOMER -> actorId.equals(order.getCustomerId());
                 case RESTAURANT -> actorId.equals(order.getRestaurantId());
                 case RIDER -> actorId.equals(order.getRiderId());
-                case ADMIN -> false;
+                case ADMIN -> true;
             })
             .map(this::toResponse);
     }

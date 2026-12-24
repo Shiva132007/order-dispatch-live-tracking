@@ -1,0 +1,53 @@
+:root {
+  --paper: #fff;
+  --canvas: #f8f7f3;
+  --line: #eae8e1;
+  --ink: #292b27;
+  --muted: #858780;
+  --tomato: #cf684b;
+  --tomato-dark: #b85338;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: 'Segoe UI', Arial, sans-serif;
+  --mono: Consolas, 'Courier New', monospace;
+
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: var(--sans);
+  font-synthesis: none;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-weight: 400;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 350px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #db8466;
+  outline-offset: 3px;
+}
+
+code {
+  font-family: var(--mono);
+}
+
+::selection {
+  background: #f8d7c9;
+  color: #5b3327;
+}
