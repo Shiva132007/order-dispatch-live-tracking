@@ -191,7 +191,7 @@ function DemoApp() {
     }
 
     void ping()
-    const timer = window.setInterval(() => void ping(), 15000)
+    const timer = window.setInterval(() => void ping(), 5000)
     return () => {
       active = false
       window.clearInterval(timer)
@@ -582,7 +582,7 @@ function DemoApp() {
                   <ActorPill role="Customer" id={actors.customers[0].id} />
                   <ActorPill role="Restaurant" id={actors.restaurants[0].id} />
                   <ActorPill role="Rider" id={actors.riders[0].id} />
-                  <span className="actor-note">Rider location pings every 15 sec</span>
+                  <span className="actor-note">Rider location pings every 5 sec</span>
                 </>
               ) : (
                 <p className="muted-copy">

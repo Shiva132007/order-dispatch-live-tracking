@@ -425,6 +425,78 @@
   font-size: 9px;
 }
 
+.live-rider-map-wrap {
+  position: relative;
+  height: 260px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid #ebe8df;
+  border-radius: 8px;
+  background: #e8ebe3;
+}
+
+.live-rider-map {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.live-rider-map-empty,
+.live-rider-map-stale {
+  position: absolute;
+  z-index: 500;
+  right: 10px;
+  bottom: 28px;
+  left: 10px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.live-rider-map-empty span,
+.live-rider-map-stale {
+  padding: 7px 10px;
+  border: 1px solid #e9e5dc;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 92%);
+  color: #64665f;
+  font-size: 10px;
+}
+
+.live-rider-marker {
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #d66a4b;
+  box-shadow: 0 2px 8px rgb(39 35 29 / 30%);
+}
+
+.live-rider-marker span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.location-sharing-button {
+  margin-top: 12px;
+}
+
+.location-sharing-error,
+.location-sharing-hint {
+  margin: 8px 0 0;
+  font-size: 10px;
+}
+
+.location-sharing-error {
+  color: #a33d30;
+}
+
+.location-sharing-hint {
+  color: #588062;
+}
+
 .tracking-summary strong {
   color: #393b36;
   font-size: 14px;

@@ -3,6 +3,7 @@ package com.tomato.order_dispatch_live_tracking;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
+import java.util.Arrays;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -127,7 +128,11 @@ public class SecurityConfig {
     ) {
         CorsConfiguration configuration = new CorsConfiguration();
         if (!allowedOrigin.isBlank()) {
-            configuration.setAllowedOrigins(List.of(allowedOrigin.trim()));
+            List<String> allowedOrigins = Arrays.stream(allowedOrigin.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+            configuration.setAllowedOrigins(allowedOrigins);
         }
         configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(

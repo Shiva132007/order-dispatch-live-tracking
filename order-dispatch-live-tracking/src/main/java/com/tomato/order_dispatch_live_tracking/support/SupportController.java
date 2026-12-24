@@ -19,9 +19,14 @@ import org.springframework.http.HttpStatus;
 @SecurityRequirement(name = "bearerAuth")
 public class SupportController {
     private final SupportService supportService;
+    private final SupportAiAssistant supportAiAssistant;
 
-    public SupportController(SupportService supportService) {
+    public SupportController(
+        SupportService supportService,
+        SupportAiAssistant supportAiAssistant
+    ) {
         this.supportService = supportService;
+        this.supportAiAssistant = supportAiAssistant;
     }
 
     @PostMapping("/ask")
@@ -41,6 +46,21 @@ public class SupportController {
                 "Order support is available to customers only"
             );
         }
-        return supportService.ask(UUID.fromString(jwt.getSubject()), request);
+        SupportAskResponse grounded = supportService.ask(
+            UUID.fromString(jwt.getSubject()),
+            request
+        );
+        String aiAnswer = supportAiAssistant.answer(request.question(), grounded);
+        if (aiAnswer == null) {
+            return grounded;
+        }
+        return new SupportAskResponse(
+            grounded.orderId(),
+            grounded.status(),
+            aiAnswer,
+            grounded.delayReason(),
+            grounded.evidence(),
+            grounded.etaMinutes()
+        );
     }
 }

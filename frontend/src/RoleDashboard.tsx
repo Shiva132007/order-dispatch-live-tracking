@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   api,
   type AccountRole,
@@ -10,6 +10,7 @@ import {
   type TrackingSnapshot,
 } from './api'
 import './RoleDashboard.css'
+import LiveRiderMap from './LiveRiderMap'
 
 interface RoleDashboardProps {
   session: AuthSession
@@ -64,7 +65,10 @@ export default function RoleDashboard({
   const [longitude, setLongitude] = useState(
     () => window.sessionStorage.getItem('tomato-live-rider-lng') ?? '-122.4194',
   )
+  const riderCoordinatesRef = useRef({ latitude, longitude })
   const [lastPing, setLastPing] = useState<string | null>(null)
+  const [deviceLocationEnabled, setDeviceLocationEnabled] = useState(false)
+  const [locationError, setLocationError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -77,6 +81,10 @@ export default function RoleDashboard({
     Number(latitude) <= 90 &&
     Number(longitude) >= -180 &&
     Number(longitude) <= 180
+
+  useEffect(() => {
+    riderCoordinatesRef.current = { latitude, longitude }
+  }, [latitude, longitude])
 
   const refresh = useCallback(async () => {
     try {
@@ -156,8 +164,8 @@ export default function RoleDashboard({
     if (session.role !== 'RIDER') return
     let active = true
     const ping = async () => {
-      const lat = Number(latitude)
-      const lng = Number(longitude)
+      const lat = Number(riderCoordinatesRef.current.latitude)
+      const lng = Number(riderCoordinatesRef.current.longitude)
       if (
         !Number.isFinite(lat) ||
         !Number.isFinite(lng) ||
@@ -172,20 +180,37 @@ export default function RoleDashboard({
         await api.updateRiderLocation(session.id, session.token, lat, lng)
         if (active) {
           setLastPing(new Date().toISOString())
-          window.sessionStorage.setItem('tomato-live-rider-lat', latitude)
-          window.sessionStorage.setItem('tomato-live-rider-lng', longitude)
+          window.sessionStorage.setItem('tomato-live-rider-lat', String(lat))
+          window.sessionStorage.setItem('tomato-live-rider-lng', String(lng))
         }
       } catch (reason) {
         if (active) setError(errorMessage(reason))
       }
     }
     void ping()
-    const timer = window.setInterval(() => void ping(), 15000)
+    const timer = window.setInterval(() => void ping(), 5000)
     return () => {
       active = false
       window.clearInterval(timer)
     }
-  }, [latitude, longitude, session])
+  }, [session])
+
+  useEffect(() => {
+    if (session.role !== 'RIDER' || !deviceLocationEnabled) return
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toFixed(6))
+        setLongitude(position.coords.longitude.toFixed(6))
+        setLocationError('')
+      },
+      (reason) => {
+        setLocationError(reason.message || 'Device location is unavailable.')
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 },
+    )
+    return () => navigator.geolocation.clearWatch(watchId)
+  }, [deviceLocationEnabled, session.role])
 
   useEffect(() => {
     if (session.role !== 'CUSTOMER' || !selectedOrderId) return
@@ -429,7 +454,9 @@ export default function RoleDashboard({
                   </span>
                 </div>
                 {tracking?.order_id === selectedOrder.id ? (
-                  <div className="tracking-summary">
+                  <>
+                    <LiveRiderMap location={tracking.rider_location} />
+                    <div className="tracking-summary">
                     <span>
                       Rider location:{' '}
                       {tracking.rider_location
@@ -449,7 +476,8 @@ export default function RoleDashboard({
                         Last update {formatTime(tracking.rider_location.updated_at)}
                       </small>
                     )}
-                  </div>
+                    </div>
+                  </>
                 ) : (
                   <p className="role-empty-copy">Waiting for live tracking updates.</p>
                 )}
@@ -503,7 +531,7 @@ export default function RoleDashboard({
             <p className="role-card-label">YOUR AVAILABILITY</p>
             <h2>{lastPing ? 'You are online' : 'Go online for offers'}</h2>
             <p className="role-empty-copy">
-              Location refreshes every 15 seconds. Keep this page open while testing.
+              Location refreshes every five seconds. Keep this page open while testing.
             </p>
             <div className="rider-coordinate-fields">
               <label className="role-field">
@@ -523,6 +551,29 @@ export default function RoleDashboard({
                 />
               </label>
             </div>
+            <button
+              className="role-secondary full location-sharing-button"
+              onClick={() => {
+                setLocationError('')
+                if (!deviceLocationEnabled && !navigator.geolocation) {
+                  setLocationError('This browser does not provide device location.')
+                  return
+                }
+                setDeviceLocationEnabled((enabled) => !enabled)
+              }}
+            >
+              {deviceLocationEnabled
+                ? 'Stop device GPS sharing'
+                : 'Share device GPS location'}
+            </button>
+            {locationError && (
+              <p className="location-sharing-error">{locationError}</p>
+            )}
+            {deviceLocationEnabled && !locationError && (
+              <p className="location-sharing-hint">
+                Allow location access and keep this page open while riding.
+              </p>
+            )}
             <span className="rider-ping-status">
               <span
                 className={

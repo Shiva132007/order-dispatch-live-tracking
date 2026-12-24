@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -28,5 +29,24 @@ class SecurityConfigTest {
 
         assertTrue(authentication.getAuthorities()
             .contains(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+    }
+
+    @Test
+    void acceptsCommaSeparatedFrontendOrigins() {
+        var source = new SecurityConfig()
+            .corsConfigurationSource(
+                "https://frontend-shiva132007s-projects.vercel.app, "
+                    + "https://frontend-git-main-shiva132007s-projects.vercel.app"
+            );
+        var request = new MockHttpServletRequest("GET", "/api/orders");
+        var configuration = source.getCorsConfiguration(request);
+
+        assertTrue(configuration != null);
+        assertTrue(configuration.getAllowedOrigins().contains(
+            "https://frontend-shiva132007s-projects.vercel.app"
+        ));
+        assertTrue(configuration.getAllowedOrigins().contains(
+            "https://frontend-git-main-shiva132007s-projects.vercel.app"
+        ));
     }
 }
