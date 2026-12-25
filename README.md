@@ -228,4 +228,20 @@ Dispatch ranks candidates by prior offer count first, then by distance. Admin JW
 
 #### Deployment workload results
 
-The simulator has not yet been run against Render for this revision. Add the deployed results here after the pushed revision is live; local measurements above are not a substitute for a Render result.
+On 2026-12-25, the simulator ran against the Render API at `https://tomato-live-api-kp3b.onrender.com`. The fixture created 100 riders, 300 order customers, one restaurant, and 300 orders. The separate 300-client read burst created 300 additional customers. These rows remain in the Render database.
+
+| Workload/metric | Measured result |
+| --- | ---: |
+| Orders created over 120 seconds | 300/300 (2.50 orders/s) |
+| Orders assigned and delivered during the run | 81/300 |
+| Rider location pings | 1,100/2,400 expected (9.17 writes/s vs. 20 expected) |
+| Duplicate assignments / capacity violations / expired-offer acceptances | 0 / 0 / 0 |
+| Simulator request errors | 5 (2 late offer acceptance conflicts; 3 rider audit network errors) |
+| Ready-to-accept queue delay | p50 116,383 ms; p95 126,192 ms; max 128,445 ms |
+| Order-create-to-assignment time | p50 135,021 ms; p95 151,230 ms; max 163,437 ms |
+| Order creation latency | p50 5,023 ms; p95 14,015 ms |
+| Rider ping latency | p50 4,448 ms; p95 11,776 ms |
+| Payment webhook latency | p50 3,491 ms; p95 11,716 ms |
+| Separate 300-client authenticated read burst | 300/300 successes; 4.72 s wall time; p50 2,717 ms; p95 4,408 ms |
+
+This Render run preserved the no-double-assignment and rider-capacity invariants, and served all 300 simultaneous reads. It did **not** meet the dispatch throughput target: only 81 orders were assigned and delivered in the simulator window, with long queue delay and high API latency. The deployed plan/database is not handling the full workload at the configured rate. Do not claim the 300-order dispatch scenario passes on Render until the service and database capacity or dispatch throughput are improved and a fresh run completes all orders. The earlier local run above passed on a different environment and is not evidence of Render capacity.
