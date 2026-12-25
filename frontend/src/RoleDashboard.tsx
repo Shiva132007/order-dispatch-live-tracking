@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   api,
   type AccountRole,
@@ -7,6 +7,7 @@ import {
   type OrderStatus,
   type Restaurant,
   type RiderOffer,
+  type SupportAnswer,
   type TrackingSnapshot,
 } from './api'
 import './RoleDashboard.css'
@@ -72,6 +73,9 @@ export default function RoleDashboard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [supportQuestion, setSupportQuestion] = useState('Where is my order?')
+  const [supportAnswer, setSupportAnswer] = useState<SupportAnswer | null>(null)
+  const [supportBusy, setSupportBusy] = useState(false)
   const copy = roleCopy[session.role]
   const selectedOrderId = selectedOrder?.id
   const riderCoordinatesValid =
@@ -290,6 +294,26 @@ export default function RoleDashboard({
     setSelectedOrder(order)
     setTracking(null)
     setStreamOnline(false)
+    setSupportAnswer(null)
+  }
+
+  async function askSupport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (session.role !== 'CUSTOMER' || !selectedOrder || supportBusy) return
+    setSupportBusy(true)
+    setError('')
+    try {
+      const response = await api.askSupport(
+        session.token,
+        selectedOrder.id,
+        supportQuestion,
+      )
+      setSupportAnswer(response)
+    } catch (reason) {
+      setError(errorMessage(reason))
+    } finally {
+      setSupportBusy(false)
+    }
   }
 
   async function markReady(order: Order) {
@@ -481,6 +505,27 @@ export default function RoleDashboard({
                 ) : (
                   <p className="role-empty-copy">Waiting for live tracking updates.</p>
                 )}
+                <section className="customer-support" aria-label="Order support">
+                  <h4>Ask about this order</h4>
+                  <form onSubmit={(event) => void askSupport(event)}>
+                    <input
+                      aria-label="Question about your order"
+                      maxLength={1000}
+                      value={supportQuestion}
+                      onChange={(event) => setSupportQuestion(event.target.value)}
+                    />
+                    <button
+                      className="role-secondary"
+                      disabled={busy || supportBusy || !supportQuestion.trim()}
+                      type="submit"
+                    >
+                      {supportBusy ? 'Checking…' : 'Ask'}
+                    </button>
+                  </form>
+                  {supportAnswer && (
+                    <p role="status">{supportAnswer.answer}</p>
+                  )}
+                </section>
               </div>
             )}
           </section>

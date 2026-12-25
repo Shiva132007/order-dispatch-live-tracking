@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
+import com.tomato.order_dispatch_live_tracking.api.ApiRateLimitService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
@@ -29,14 +31,26 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 public class OrderController {
 
     private final OrderService orderService;
+    private final ApiRateLimitService rateLimitService;
+    private final int orderCreateLimit;
+    private final int rateLimitWindowSeconds;
 
-    public OrderController(OrderService orderService){
+    public OrderController(
+        OrderService orderService,
+        ApiRateLimitService rateLimitService,
+        @Value("${app.rate-limit.order-create-max:20}") int orderCreateLimit,
+        @Value("${app.rate-limit.window-seconds:60}") int rateLimitWindowSeconds
+    ){
         this.orderService=orderService;
+        this.rateLimitService = rateLimitService;
+        this.orderCreateLimit = orderCreateLimit;
+        this.rateLimitWindowSeconds = rateLimitWindowSeconds;
     }
 
     @PostMapping
     @Operation(summary = "Create an order for the authenticated customer")
     @ApiResponse(responseCode = "201", description = "Order created or replayed")
+    @ApiResponse(responseCode = "429", description = "Rate limit exceeded")
     public ResponseEntity<OrderResponse> createOrder(
         @Valid @RequestBody CreateOrderRequest request,
         @RequestHeader("Idempotency-Key") String idempotencyKey,
@@ -50,6 +64,12 @@ public class OrderController {
         }
 
         UUID customerId = UUID.fromString(jwt.getSubject());
+        rateLimitService.check(
+            "order-create",
+            customerId,
+            orderCreateLimit,
+            rateLimitWindowSeconds
+        );
         OrderResponse response =
             orderService.createOrder(customerId, request, idempotencyKey);
 

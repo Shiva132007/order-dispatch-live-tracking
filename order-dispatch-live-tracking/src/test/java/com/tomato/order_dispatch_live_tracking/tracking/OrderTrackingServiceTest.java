@@ -38,6 +38,14 @@ class OrderTrackingServiceTest {
             customerId,
             ActorRole.CUSTOMER,
             "0",
+            "0.02",
+            locationTime
+        );
+        UUID restaurantId = UUID.randomUUID();
+        Actor restaurant = actor(
+            restaurantId,
+            ActorRole.RESTAURANT,
+            "0",
             "0",
             locationTime
         );
@@ -45,15 +53,17 @@ class OrderTrackingServiceTest {
             .thenReturn(Optional.of(rider));
         when(actorRepository.findByIdAndRole(customerId, ActorRole.CUSTOMER))
             .thenReturn(Optional.of(customer));
+        when(actorRepository.findByIdAndRole(restaurantId, ActorRole.RESTAURANT))
+            .thenReturn(Optional.of(restaurant));
 
         OrderTrackingSnapshot snapshot = snapshotService(actorRepository).snapshotFor(
-            order(UUID.randomUUID(), customerId, riderId)
+            order(UUID.randomUUID(), customerId, restaurantId, riderId)
         );
 
         assertEquals(Order.OrderStatus.READY, snapshot.status());
         assertEquals(riderId, snapshot.riderLocation().riderId());
         assertTrue(snapshot.riderLocation().online());
-        assertEquals(3, snapshot.etaMinutes());
+        assertEquals(9, snapshot.etaMinutes());
     }
 
     @Test
@@ -72,11 +82,39 @@ class OrderTrackingServiceTest {
             .thenReturn(Optional.of(rider));
 
         OrderTrackingSnapshot snapshot = snapshotService(actorRepository).snapshotFor(
-            order(UUID.randomUUID(), customerId, riderId)
+            order(UUID.randomUUID(), customerId, UUID.randomUUID(), riderId)
         );
 
         assertFalse(snapshot.riderLocation().online());
         assertNull(snapshot.etaMinutes());
+    }
+
+    @Test
+    void omitsEtaForDeliveredAndCancelledOrders() throws Exception {
+        ActorRepository actorRepository = org.mockito.Mockito.mock(ActorRepository.class);
+        UUID customerId = UUID.randomUUID();
+        UUID restaurantId = UUID.randomUUID();
+        UUID riderId = UUID.randomUUID();
+        Instant locationTime = Instant.now();
+        Actor rider = actor(riderId, ActorRole.RIDER, "0", "0.01", locationTime);
+        Actor customer = actor(customerId, ActorRole.CUSTOMER, "0", "0.02", locationTime);
+        Actor restaurant = actor(restaurantId, ActorRole.RESTAURANT, "0", "0", locationTime);
+        when(actorRepository.findByIdAndRole(riderId, ActorRole.RIDER))
+            .thenReturn(Optional.of(rider));
+        when(actorRepository.findByIdAndRole(customerId, ActorRole.CUSTOMER))
+            .thenReturn(Optional.of(customer));
+        when(actorRepository.findByIdAndRole(restaurantId, ActorRole.RESTAURANT))
+            .thenReturn(Optional.of(restaurant));
+
+        Order delivered = order(UUID.randomUUID(), customerId, restaurantId, riderId);
+        delivered.transitionTo(Order.OrderStatus.PICKED_UP);
+        delivered.transitionTo(Order.OrderStatus.DELIVERED);
+        Order cancelled = order(UUID.randomUUID(), customerId, restaurantId, riderId);
+        cancelled.transitionTo(Order.OrderStatus.CANCELLED);
+
+        OrderTrackingSnapshotService service = snapshotService(actorRepository);
+        assertNull(service.snapshotFor(delivered).etaMinutes());
+        assertNull(service.snapshotFor(cancelled).etaMinutes());
     }
 
     private OrderTrackingSnapshotService snapshotService(ActorRepository actorRepository) {
@@ -86,12 +124,18 @@ class OrderTrackingServiceTest {
         );
     }
 
-    private Order order(UUID id, UUID customerId, UUID riderId) throws Exception {
+    private Order order(
+        UUID id,
+        UUID customerId,
+        UUID restaurantId,
+        UUID riderId
+    ) throws Exception {
         var constructor = Order.class.getDeclaredConstructor();
         constructor.setAccessible(true);
         Order order = constructor.newInstance();
         ReflectionTestUtils.setField(order, "id", id);
         order.setCustomerId(customerId);
+        order.setRestaurantId(restaurantId);
         order.markPaymentSucceeded();
         order.transitionTo(Order.OrderStatus.READY);
         order.assignRider(riderId);

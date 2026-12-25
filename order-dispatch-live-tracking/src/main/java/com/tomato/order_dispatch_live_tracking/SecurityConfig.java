@@ -143,7 +143,7 @@ public class SecurityConfig {
             "X-Demo-Access-Key",
             "X-Signature"
         ));
-        configuration.setExposedHeaders(List.of("Location"));
+        configuration.setExposedHeaders(List.of("Location", "Retry-After"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
 

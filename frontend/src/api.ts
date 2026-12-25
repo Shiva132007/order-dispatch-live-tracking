@@ -67,6 +67,15 @@ export interface TrackingSnapshot {
   updated_at: string
 }
 
+export interface SupportAnswer {
+  orderId: string
+  status: OrderStatus
+  answer: string
+  delayReason: string
+  evidence: string[]
+  etaMinutes: number | null
+}
+
 export interface SharedDemo {
   orderId: string
   customer: DemoActor
@@ -196,6 +205,13 @@ export const api = {
       method: 'POST',
       headers: authorization(token),
       body: JSON.stringify({ status }),
+    }),
+
+  askSupport: (token: string, orderId: string, question: string) =>
+    request<SupportAnswer>('/api/support/ask', {
+      method: 'POST',
+      headers: authorization(token),
+      body: JSON.stringify({ orderId, question }),
     }),
 
   simulatePayment: (orderId: string, accessKey: string) =>

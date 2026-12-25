@@ -1,7 +1,6 @@
 package com.tomato.order_dispatch_live_tracking.dispatch;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,16 +13,15 @@ import org.springframework.data.repository.query.Param;
 public interface DispatchJobRepository extends JpaRepository<DispatchJob, UUID> {
     Optional<DispatchJob> findByOrderId(UUID orderId);
 
-    @Query("""
-        select job.orderId from DispatchJob job
-        where job.status = :status and job.nextAttemptAt <= :now
-        order by job.createdAt
-        """)
-    List<UUID> findDueJobs(
-        @Param("status") DispatchJobStatus status,
-        @Param("now") Instant now,
-        org.springframework.data.domain.Pageable pageable
-    );
+    @Query(value = """
+        SELECT order_id
+        FROM dispatch_jobs
+        WHERE status = 'QUEUED' AND next_attempt_at <= :now
+        ORDER BY created_at, order_id
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    Optional<UUID> lockNextDueJob(@Param("now") Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select job from DispatchJob job where job.orderId = :orderId")

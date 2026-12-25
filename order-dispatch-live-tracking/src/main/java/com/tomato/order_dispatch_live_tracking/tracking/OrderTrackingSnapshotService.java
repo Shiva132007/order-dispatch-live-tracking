@@ -46,6 +46,8 @@ public class OrderTrackingSnapshotService {
         Instant now = Instant.now();
         RiderLocationSnapshot riderLocation = null;
         Integer etaMinutes = null;
+        boolean terminal = order.getStatus() == Order.OrderStatus.DELIVERED
+            || order.getStatus() == Order.OrderStatus.CANCELLED;
         if (order.getRiderId() != null) {
             Actor rider = actorRepository.findByIdAndRole(
                 order.getRiderId(),
@@ -61,8 +63,8 @@ public class OrderTrackingSnapshotService {
                     rider.getLastLocationAt(),
                     online
                 );
-                if (online) {
-                    etaMinutes = estimateEta(order.getCustomerId(), rider);
+                if (online && !terminal) {
+                    etaMinutes = estimateEta(order, rider);
                 }
             }
         }
@@ -75,18 +77,45 @@ public class OrderTrackingSnapshotService {
         );
     }
 
-    private Integer estimateEta(UUID customerId, Actor rider) {
-        Actor customer = actorRepository.findByIdAndRole(customerId, ActorRole.CUSTOMER)
+    private Integer estimateEta(Order order, Actor rider) {
+        Actor customer = actorRepository.findByIdAndRole(
+            order.getCustomerId(),
+            ActorRole.CUSTOMER
+        )
             .orElse(null);
         if (customer == null || customer.getLatitude() == null || customer.getLongitude() == null) {
             return null;
         }
-        double distanceKm = distanceKm(
-            rider.getLatitude().doubleValue(),
-            rider.getLongitude().doubleValue(),
-            customer.getLatitude().doubleValue(),
-            customer.getLongitude().doubleValue()
-        );
+        double distanceKm;
+        if (order.getStatus() == Order.OrderStatus.READY) {
+            Actor restaurant = actorRepository.findByIdAndRole(
+                order.getRestaurantId(),
+                ActorRole.RESTAURANT
+            ).orElse(null);
+            if (restaurant == null || restaurant.getLatitude() == null
+                || restaurant.getLongitude() == null) {
+                return null;
+            }
+            distanceKm = distanceKm(
+                rider.getLatitude().doubleValue(),
+                rider.getLongitude().doubleValue(),
+                restaurant.getLatitude().doubleValue(),
+                restaurant.getLongitude().doubleValue()
+            );
+            distanceKm += distanceKm(
+                restaurant.getLatitude().doubleValue(),
+                restaurant.getLongitude().doubleValue(),
+                customer.getLatitude().doubleValue(),
+                customer.getLongitude().doubleValue()
+            );
+        } else {
+            distanceKm = distanceKm(
+                rider.getLatitude().doubleValue(),
+                rider.getLongitude().doubleValue(),
+                customer.getLatitude().doubleValue(),
+                customer.getLongitude().doubleValue()
+            );
+        }
         return (int) Math.ceil(distanceKm / AVERAGE_SPEED_KM_PER_HOUR * 60);
     }
 

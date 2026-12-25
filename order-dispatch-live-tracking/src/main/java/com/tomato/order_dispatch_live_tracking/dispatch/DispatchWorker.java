@@ -14,12 +14,10 @@ import com.tomato.order_dispatch_live_tracking.actor.ActorRole;
 import com.tomato.order_dispatch_live_tracking.order.Order;
 import com.tomato.order_dispatch_live_tracking.order.OrderRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Component
+@Service
 public class DispatchWorker {
     private static final Duration RIDER_ONLINE_WINDOW = Duration.ofSeconds(60);
     private static final Duration OFFER_WINDOW = Duration.ofSeconds(30);
@@ -49,50 +47,15 @@ public class DispatchWorker {
         this.searchRadiusKm = searchRadiusKm;
     }
 
-    @Scheduled(fixedDelayString = "${app.dispatch.poll-interval-ms:1000}")
     @Transactional
-    public void processQueue() {
+    public boolean processNextDueJob() {
         Instant now = Instant.now();
-        expireOffers(now);
-        List<UUID> dueOrderIds = jobRepository.findDueJobs(
-            DispatchJobStatus.QUEUED,
-            now,
-            PageRequest.of(0, 20)
-        );
-        for (UUID orderId : dueOrderIds) {
-            processJob(orderId, now);
+        UUID orderId = jobRepository.lockNextDueJob(now).orElse(null);
+        if (orderId == null) {
+            return false;
         }
-    }
-
-    private void expireOffers(Instant now) {
-        List<DispatchOffer> expiredOffers = offerRepository
-            .findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(
-                DispatchOfferStatus.PENDING,
-                now
-            );
-        for (DispatchOffer candidate : expiredOffers) {
-            Order order = orderRepository.findByIdForUpdate(candidate.getOrderId())
-                .orElse(null);
-            if (order == null) {
-                continue;
-            }
-            DispatchOffer offer = offerRepository.findByIdForUpdate(candidate.getId())
-                .orElse(null);
-            if (offer == null
-                || offer.getStatus() != DispatchOfferStatus.PENDING
-                || offer.getExpiresAt().isAfter(now)) {
-                continue;
-            }
-            offer.expire();
-            jobRepository.findByOrderIdForUpdate(order.getId()).ifPresent(job -> {
-                if (order.getStatus() == Order.OrderStatus.READY
-                    && order.getRiderId() == null) {
-                    job.retryAt(now);
-                } else {
-                    job.cancel();
-                }
-            });
-        }
+        processJob(orderId, now);
+        return true;
     }
 
     private void processJob(UUID orderId, Instant now) {
@@ -148,8 +111,8 @@ public class DispatchWorker {
                 priorOffers.getOrDefault(rider.getId(), 0L)
             ))
             .filter(candidate -> candidate.distanceKm() <= searchRadiusKm)
-            .sorted(Comparator.comparingDouble(RiderCandidate::distanceKm)
-                .thenComparingLong(RiderCandidate::priorOffers))
+            .sorted(Comparator.comparingLong(RiderCandidate::priorOffers)
+                .thenComparingDouble(RiderCandidate::distanceKm))
             .toList();
 
         for (RiderCandidate candidate : ranked) {

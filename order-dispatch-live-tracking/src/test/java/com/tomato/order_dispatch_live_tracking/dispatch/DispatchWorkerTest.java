@@ -20,13 +20,12 @@ import com.tomato.order_dispatch_live_tracking.order.Order;
 import com.tomato.order_dispatch_live_tracking.order.OrderRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class DispatchWorkerTest {
 
     @Test
-    void offersReadyOrderToNearestOnlineRider() {
+    void prefersRidersWithFewerPriorOffersBeforeDistance() {
         ActorRepository actorRepository = org.mockito.Mockito.mock(ActorRepository.class);
         OrderRepository orderRepository = org.mockito.Mockito.mock(OrderRepository.class);
         DispatchJobRepository jobRepository =
@@ -67,11 +66,8 @@ class DispatchWorkerTest {
             now
         );
 
-        when(jobRepository.findDueJobs(
-            eq(DispatchJobStatus.QUEUED),
-            any(Instant.class),
-            any(Pageable.class)
-        )).thenReturn(List.of(orderId));
+        when(jobRepository.lockNextDueJob(any(Instant.class)))
+            .thenReturn(Optional.of(orderId));
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(jobRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(job));
         when(actorRepository.findByIdAndRole(restaurantId, ActorRole.RESTAURANT))
@@ -83,8 +79,8 @@ class DispatchWorkerTest {
         when(offerRepository.findByOrderId(orderId)).thenReturn(List.of(
             new DispatchOffer(orderId, nearerRiderId, now.minusSeconds(60), now)
         ));
-        when(actorRepository.findByIdForUpdate(nearerRiderId))
-            .thenReturn(Optional.of(nearerRider));
+        when(actorRepository.findByIdForUpdate(fartherRiderId))
+            .thenReturn(Optional.of(fartherRider));
 
         DispatchWorker worker = new DispatchWorker(
             actorRepository,
@@ -93,14 +89,14 @@ class DispatchWorkerTest {
             offerRepository,
             5.0
         );
-        worker.processQueue();
+        worker.processNextDueJob();
 
         ArgumentCaptor<DispatchOffer> offerCaptor =
             ArgumentCaptor.forClass(DispatchOffer.class);
         verify(offerRepository).save(offerCaptor.capture());
         DispatchOffer savedOffer = offerCaptor.getValue();
         assertEquals(orderId, savedOffer.getOrderId());
-        assertEquals(nearerRiderId, savedOffer.getRiderId());
+        assertEquals(fartherRiderId, savedOffer.getRiderId());
         assertEquals(DispatchOfferStatus.PENDING, savedOffer.getStatus());
         assertEquals(DispatchJobStatus.OFFERED, job.getStatus());
     }
@@ -130,11 +126,8 @@ class DispatchWorkerTest {
         );
         Actor rider = actor(riderId, ActorRole.RIDER, 1, "0", "0.01", now);
 
-        when(jobRepository.findDueJobs(
-            eq(DispatchJobStatus.QUEUED),
-            any(Instant.class),
-            any(Pageable.class)
-        )).thenReturn(List.of(orderId));
+        when(jobRepository.lockNextDueJob(any(Instant.class)))
+            .thenReturn(Optional.of(orderId));
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(jobRepository.findByOrderIdForUpdate(orderId)).thenReturn(Optional.of(job));
         when(actorRepository.findByIdAndRole(restaurantId, ActorRole.RESTAURANT))
@@ -156,7 +149,7 @@ class DispatchWorkerTest {
             jobRepository,
             offerRepository,
             5.0
-        ).processQueue();
+        ).processNextDueJob();
 
         verify(offerRepository, never()).save(any(DispatchOffer.class));
         assertEquals(DispatchJobStatus.QUEUED, job.getStatus());

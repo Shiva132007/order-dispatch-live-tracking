@@ -127,7 +127,7 @@ class DispatchConcurrencyIntegrationTest {
             if (!start.await(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("Concurrent worker test did not start");
             }
-            dispatchWorker.processQueue();
+            dispatchWorker.processNextDueJob();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Concurrent worker test was interrupted", exception);

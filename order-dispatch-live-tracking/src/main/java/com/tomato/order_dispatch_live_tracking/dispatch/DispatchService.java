@@ -65,6 +65,10 @@ public class DispatchService {
 
         DispatchOffer offerSnapshot = offerRepository.findById(offerId)
             .orElseThrow(() -> new DispatchOfferNotFoundException(offerId));
+        DispatchJob job = jobRepository.findByOrderIdForUpdate(offerSnapshot.getOrderId())
+            .orElseThrow(() -> new DispatchConflictException(
+                "Dispatch job is no longer available"
+            ));
         Order order = orderRepository.findByIdForUpdate(offerSnapshot.getOrderId())
             .orElseThrow(() -> new OrderNotFoundException(offerSnapshot.getOrderId()));
         Actor rider = actorRepository.findByIdForUpdate(riderId)
@@ -97,8 +101,7 @@ public class DispatchService {
 
         order.assignRider(riderId);
         offer.accept();
-        jobRepository.findByOrderIdForUpdate(order.getId())
-            .ifPresent(DispatchJob::assigned);
+        job.assigned();
         return new RiderOfferAcceptanceResponse(
             offer.getId(),
             order.getId(),

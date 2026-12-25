@@ -2,9 +2,12 @@ package com.tomato.order_dispatch_live_tracking.dispatch;
 
 import java.util.UUID;
 
+import com.tomato.order_dispatch_live_tracking.api.ApiRateLimitService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -22,26 +25,43 @@ import org.springframework.web.bind.annotation.RestController;
 public class RiderController {
     private final RiderLocationService locationService;
     private final DispatchService dispatchService;
+    private final ApiRateLimitService rateLimitService;
+    private final int locationPingLimit;
+    private final int rateLimitWindowSeconds;
 
     public RiderController(
         RiderLocationService locationService,
-        DispatchService dispatchService
+        DispatchService dispatchService,
+        ApiRateLimitService rateLimitService,
+        @Value("${app.rate-limit.location-ping-max:20}") int locationPingLimit,
+        @Value("${app.rate-limit.window-seconds:60}") int rateLimitWindowSeconds
     ) {
         this.locationService = locationService;
         this.dispatchService = dispatchService;
+        this.rateLimitService = rateLimitService;
+        this.locationPingLimit = locationPingLimit;
+        this.rateLimitWindowSeconds = rateLimitWindowSeconds;
     }
 
     @PostMapping("/location")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Update the authenticated rider's latest location")
+    @ApiResponse(responseCode = "429", description = "Rate limit exceeded")
     public void updateLocation(
         @PathVariable UUID riderId,
         @Valid @RequestBody RiderLocationRequest request,
         @AuthenticationPrincipal Jwt jwt
     ) {
+        UUID authenticatedRiderId = UUID.fromString(jwt.getSubject());
+        rateLimitService.check(
+            "rider-location",
+            authenticatedRiderId,
+            locationPingLimit,
+            rateLimitWindowSeconds
+        );
         locationService.updateLocation(
             riderId,
-            UUID.fromString(jwt.getSubject()),
+            authenticatedRiderId,
             request
         );
     }

@@ -506,6 +506,45 @@
   color: #92938c;
 }
 
+.customer-support {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #eeece6;
+}
+
+.customer-support h4,
+.customer-support p {
+  margin: 0;
+}
+
+.customer-support h4 {
+  color: #474941;
+  font-size: 11px;
+}
+
+.customer-support form {
+  display: flex;
+  gap: 8px;
+}
+
+.customer-support input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #e4e1da;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.customer-support p {
+  color: #64665f;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .owner-orders {
   max-width: 850px;
   margin: 0 auto;
