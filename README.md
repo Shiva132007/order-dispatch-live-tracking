@@ -12,8 +12,9 @@ Configure these Windows user environment variables before starting the app:
 - `JWT_SECRET`: Base64-encoded random secret containing at least 32 bytes.
 - `EVAL_ACTORS_ENABLED`: set to `true` to expose the evaluation actor fixture endpoint locally. It defaults to `false`.
 - `PAYMENT_WEBHOOK_SECRET`: secret used to verify payment webhook signatures. Configure the required deployment value through the environment; never commit it in this file.
+- `OPENAI_API_KEY`: optional backend-only key for model-written support responses. Without it, support uses the grounded deterministic response.
 
-Database schema changes are applied by Flyway migrations at startup. Existing databases are baselined and the payment migration backfills existing orders as `PENDING`; Hibernate validates the schema without changing it.
+See [`.env.example`](.env.example) for the local variable names. It is a reference file only: Spring Boot does not automatically load `.env`; export the values in the terminal or configure them in your IDE. Database schema changes are applied by Flyway migrations at startup. Existing databases are baselined and the payment migration backfills existing orders as `PENDING`; Hibernate validates the schema without changing it.
 
 Restart VS Code or the terminal after changing environment variables. Do not commit secret values.
 
@@ -118,6 +119,33 @@ updates rider location, receives dispatch offers, accepts an offer, and marks
 pickup and delivery. API reads and status changes are scoped to the account
 identity and role in the JWT.
 
+#### Test accounts
+
+The public app does not ship shared or seeded email/password accounts. For a
+manual test, register a customer, food shop owner, and delivery person from the
+sign-in page using test-only email addresses you control. Keep the restaurant,
+customer, and rider in the same area. For API/load testing, the simulator
+creates temporary evaluation actors and JWTs; it does not create reusable
+password logins. Never put real passwords or the Render `EVAL_ACCESS_KEY` in
+this repository.
+
+#### Feature status
+
+| Feature | Status |
+| --- | --- |
+| Role authentication, validation, account-scoped API access | Implemented; backend tests pass. |
+| Legal order transitions and idempotent creation | Implemented; backend tests pass. |
+| Rider location and 60-second offline rule | Implemented with latest-location PostgreSQL writes. |
+| Asynchronous dispatch, expiring offers, capacity/double-assignment guards | Implemented; local concurrency tests pass. Render workload kept the invariants but assigned only 81/300 orders in the measured window. |
+| SSE tracking, map marker, estimated travel time | Implemented; ETA is straight-line based, not road/traffic routing. |
+| Signed idempotent payment webhook | Implemented; MockMvc integration test covers processing and replay. |
+| Grounded AI support and delay classification | Implemented; deterministic fallback works without a model key. |
+| Rate limiting | PostgreSQL-backed limits for order creation and rider location updates. |
+| Batching and surge-aware assignment | Not implemented. |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, data model,
+concurrency rules, and design trade-offs.
+
 For the learning demo, customer payment still uses the protected
 `EVAL_ACCESS_KEY` simulation; it does not charge a card. Find the key in the
 Render API service environment settings and enter it in the customer workspace.
@@ -186,6 +214,17 @@ Customers can ask about their own order with `POST /api/support/ask` and a custo
 The service reads the persisted order, payment state, dispatch job/offers, and current tracking snapshot. It answers with the stored status, the latest rider coordinates only when the rider has pinged within 60 seconds, and the available ETA. Questions about delays return a reason code and evidence from the recorded state (including queued dispatch, pending/expired offers, and stale location). The response is deterministic when no model provider is configured or a provider request fails. All returned status, location, ETA, delay reason, and evidence fields are populated from the service's database results. The default overall-order-age threshold is 30 minutes and can be changed with `APP_SUPPORT_LATE_THRESHOLD_MINUTES`; because stage-transition timestamps are not stored, support does not claim how long an individual preparation or delivery stage has taken.
 
 Support can also use the OpenAI Responses API function-calling flow. Set `OPENAI_API_KEY` in the backend secret environment and optionally set `OPENAI_MODEL` (default `gpt-5-mini`). The model must call the `get_order_status` and `classify_delay` tools before it can answer; those tool results come from the customer's persisted order/tracking response. If the key is missing or the provider request fails, the endpoint returns the existing grounded deterministic answer. The model key is optional and must never be added to Vercel or committed to the repository.
+
+#### AI usage log
+
+AI is called only for an authenticated customer request to `POST /api/support/ask`,
+and only when the backend has `OPENAI_API_KEY`. Each enabled request makes a
+Responses API tool-call request and a follow-up request with the tool results.
+The required tool names are `get_order_status` and `classify_delay`. The app
+does not persist prompt/answer content or write successful AI responses to its
+logs. Provider failures produce a warning and use the grounded fallback. The
+model receives the customer's question, order ID, and results derived from that
+customer's order; the API key stays on the backend.
 
 ### Workload verification
 
