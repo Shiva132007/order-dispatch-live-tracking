@@ -67,7 +67,7 @@ The Render Blueprint creates the shared backend and database; deploy the React a
 - API readiness: `https://tomato-live-api-kp3b.onrender.com/actuator/health/readiness`
 - API docs: `https://tomato-live-api-kp3b.onrender.com/docs`
 
-The Vercel URL above is the `git-main` deployment previously confirmed working. The Render service URL is the origin shown in the frontend's earlier CORS error; check readiness and `/docs` after deployment before treating either API link as live.
+Checked on 2026-12-26: the Vercel page, Render readiness endpoint, and Swagger UI each returned HTTP 200 to unauthenticated requests. Render's free service may sleep while idle, so the first request after inactivity can take longer. A direct HTTP check confirms public reachability; open the Vercel link in an incognito window for the final browser-specific check.
 
 1. Push this repository to GitHub. Create a Vercel project from it, set **Root Directory** to `frontend`, **Framework Preset** to Vite, build command to `npm run build`, and output directory to `dist`. Deploy once and copy the stable production domain, such as `https://your-project.vercel.app`.
 2. In Render, create a Blueprint from the same GitHub repository and confirm the resources in the root `render.yaml`. When prompted for `FRONTEND_ORIGIN`, enter the Vercel production origin or a comma-separated list of allowed production origins (scheme and hostname only, no trailing slash). Wait for the API and PostgreSQL services to finish deploying.
